@@ -1,0 +1,4 @@
+{"name":"suivi-dlc","private":true,"type":"module",
+"scripts":{"dev":"vite --host","build":"vite build","preview":"vite preview --host"},
+"dependencies":{"react":"^18.3.1","react-dom":"^18.3.1","idb":"^8.0.0","html5-qrcode":"^2.3.8","jspdf":"^2.5.2","jspdf-autotable":"^3.8.4","xlsx":"https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"},
+"devDependencies":{"vite":"^6.0.0"}}
