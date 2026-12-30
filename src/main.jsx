@@ -21,7 +21,7 @@ function Scanner({onCode,onFin}){
 }
 
 function Saisie({p,recharger}){
-  const vide={code:'',rayon:'',gondole:'',element:'',tablette:p.tablette||'',dlc:'',quantite:''};
+  const vide={code:'',rayon:'',gondole:'',element:'',tablette:p.tablette||'',dlc:'',quantite:'',facing:''};
   const [f,setF]=useState(vide),[art,setArt]=useState(null),[cam,setCam]=useState(false),[msg,setMsg]=useState(''),[nom,setNom]=useState(''),[sugg,setSugg]=useState([]);
   const ref=useRef();
   const set=k=>e=>setF(x=>({...x,[k]:e.target.value}));
@@ -35,9 +35,10 @@ function Saisie({p,recharger}){
     if(!art||art.code!==f.code.trim())return setMsg('Article inconnu : vérifiez le code.');
     if(!f.rayon.trim()||!(+f.gondole>0)||!(+f.element>0)||!f.dlc)return setMsg('Rayon, gondole, élément et DLC sont obligatoires.');
     if(f.quantite&&!(+f.quantite>0))return setMsg('Quantité invalide.');
+    if(f.facing&&!(Number.isInteger(+f.facing)&&+f.facing>0))return setMsg('Nombre de facing invalide.');
     await(await db).add('dlc_records',{...f,code:art.code,designation:art.designation,rayon:f.rayon.trim(),gondole:+f.gondole,element:+f.element,utilisateur:p.utilisateur||'Non renseigné',date:new Date().toISOString()});
     await recharger();setMsg(`Enregistré : ${art.designation}`);
-    setF({...f,code:'',dlc:'',quantite:''}); // l'emplacement est conservé
+    setF({...f,code:'',dlc:'',quantite:'',facing:''}); // l'emplacement est conservé
     if(suivant)setCam(true);else ref.current.focus();
   };
   return <section>
@@ -52,6 +53,7 @@ function Saisie({p,recharger}){
       <Champ l="Élément" type="number" min="1" value={f.element} onChange={set('element')}/>
       <Champ l="Tablette" value={f.tablette} onChange={set('tablette')}/>
       <Champ l="DLC" type="date" value={f.dlc} onChange={set('dlc')}/>
+      <Champ l="Nombre de facing" type="number" min="1" step="1" value={f.facing} onChange={set('facing')}/>
       <Champ l="Quantité (facultatif)" type="number" min="1" value={f.quantite} onChange={set('quantite')}/>
     </div>
     <p role="status">{msg}</p>
@@ -81,12 +83,12 @@ const Puce=({d})=><b className="puce" style={{background:STATUTS[statut(d)][1]}}
 function Plan({list,recharger}){
   const [sel,setSel]=useState(null);
   const supprimer=async()=>{if(confirm('Supprimer cette saisie (article retiré ou erreur) ?')){await(await db).delete('dlc_records',sel.id);setSel(null);recharger()}};
-  return <section>{sel&&<div className="fiche"><h2>{sel.designation}</h2><p>{sel.code}. Rayon {sel.rayon}, gondole {sel.gondole}, élément {sel.element}</p>
+  return <section>{sel&&<div className="fiche"><h2>{sel.designation}</h2><p>{sel.code}. Rayon {sel.rayon}, gondole {sel.gondole}, élément {sel.element}, facing {sel.facing||'non saisi'}</p>
       <p>Historique :</p>{list.filter(r=>r.code===sel.code).map(r=><p key={r.id}><Puce d={r.dlc}/> R{r.rayon} G{r.gondole} É{r.element}, saisi le {new Date(r.date).toLocaleString('fr-FR')} par {r.utilisateur}</p>)}
       <button onClick={supprimer}>Supprimer</button><button onClick={()=>setSel(null)}>Fermer</button></div>}
     {!list.length&&<p>Aucune saisie. Commencez par l’onglet Saisie DLC.</p>}
     <div className="plan">{Object.entries(grouper(list)).map(([t,els])=><div className="gondole" key={t}><h3>{t}</h3>
-      {Object.entries(els).map(([el,rs])=><div className="etagere" key={el}><small>Élément {el}</small>{rs.map(r=><button key={r.id} style={{background:STATUTS[statut(r.dlc)][1]}} onClick={()=>{setSel(r);scrollTo(0,0)}}>{r.designation}<br/>{fr(r.dlc)}</button>)}</div>)}</div>)}</div></section>;
+      {Object.entries(els).map(([el,rs])=><div className="etagere" key={el}><small>Élément {el}</small>{rs.map(r=><button key={r.id} style={{background:STATUTS[statut(r.dlc)][1]}} onClick={()=>{setSel(r);scrollTo(0,0)}}>{r.designation}<br/>{fr(r.dlc)}{r.facing?`, facing ${r.facing}`:''}</button>)}</div>)}</div>)}</div></section>;
 }
 
 function Export({list,p}){
