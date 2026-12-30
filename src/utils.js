@@ -22,7 +22,7 @@ export async function lireExcel(file){
 }
 
 export function exportExcel(list){
-  const data=list.map(r=>({Code:r.code,'Désignation':r.designation,Rayon:r.rayon,Gondole:r.gondole,'Élément':r.element,Tablette:r.tablette,DLC:fr(r.dlc),'Date de saisie':new Date(r.date).toLocaleString('fr-FR'),Utilisateur:r.utilisateur,'Quantité':r.quantite}));
+  const data=list.map(r=>({Code:r.code,'Désignation':r.designation,Rayon:r.rayon,Gondole:r.gondole,'Élément':r.element,Tablette:r.tablette,DLC:fr(r.dlc),'Date de saisie':new Date(r.date).toLocaleString('fr-FR'),Utilisateur:r.utilisateur,'Quantité':r.quantite,Facing:r.facing??''}));
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),'DLC');
   XLSX.writeFile(wb,'suivi-dlc.xlsx');
@@ -40,15 +40,15 @@ export function exportPDF(list,magasin,periode){
   const pdf=new jsPDF({orientation:'landscape'});
   pdf.text(`${magasin} : suivi des DLC`,14,14); pdf.setFontSize(9);
   pdf.text(`Édité le ${new Date().toLocaleString('fr-FR')}. Période DLC : ${periode}`,14,20);
-  autoTable(pdf,{startY:25,styles:{fontSize:8},head:[['Code','Désignation','Rayon','Gond.','Élém.','Tabl.','DLC','Saisie','Utilisateur','Qté']],
-    body:list.map(r=>[r.code,r.designation,r.rayon,r.gondole,r.element,r.tablette,fr(r.dlc),new Date(r.date).toLocaleDateString('fr-FR'),r.utilisateur,r.quantite])});
+  autoTable(pdf,{startY:25,styles:{fontSize:8},head:[['Code','Désignation','Rayon','Gond.','Élém.','Tabl.','DLC','Saisie','Utilisateur','Qté','Facing']],
+    body:list.map(r=>[r.code,r.designation,r.rayon,r.gondole,r.element,r.tablette,fr(r.dlc),new Date(r.date).toLocaleDateString('fr-FR'),r.utilisateur,r.quantite,r.facing??''])});
   // Plan : une page par gondole, une bande par élément (étagère)
   for(const [titre,etageres] of Object.entries(grouper(list))){
     pdf.addPage(); pdf.setFontSize(14); pdf.text(titre,14,14);
     pdf.setFontSize(8); pdf.text('Vert > 30 j, orange 7 à 30 j, rouge < 7 j, noir dépassée',14,20);
     const body=Object.entries(etageres).flatMap(([el,rs])=>rs.map((r,i)=>[
       ...(i?[]:[{content:`Élément ${el}`,rowSpan:rs.length}]),
-      {content:`${r.designation} : DLC ${fr(r.dlc)}${r.quantite?` (x${r.quantite})`:''}`,styles:{fillColor:STATUTS[statut(r.dlc)][1],textColor:255}}]));
+      {content:`${r.designation} : DLC ${fr(r.dlc)}${r.quantite?` (x${r.quantite})`:''}${r.facing?`, facing ${r.facing}`:''}`,styles:{fillColor:STATUTS[statut(r.dlc)][1],textColor:255}}]));
     autoTable(pdf,{startY:24,theme:'grid',body,columnStyles:{0:{cellWidth:30,fontStyle:'bold'}},styles:{lineColor:80,lineWidth:.5}});
   }
   pdf.save('suivi-dlc.pdf');
