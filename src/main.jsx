@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {Html5Qrcode} from 'html5-qrcode';
 import {db} from './db';
 import {STATUTS,statut,jours,fr,lireExcel,exportExcel,exportPDF,grouper} from './utils';
+import Catalogue from './Catalogue';
 import './styles.css';
 
 function bip(){const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=1200;o.start();o.stop(a.currentTime+.12);o.onended=()=>a.close();
@@ -20,9 +21,9 @@ function Scanner({onCode,onFin}){
   return <><div id="cam"/><button onClick={onFin}>Fermer la caméra</button></>;
 }
 
-function Saisie({p,recharger}){
+function Saisie({p,recharger,codeInitial}){
   const vide={code:'',rayon:'',gondole:'',element:'',tablette:p.tablette||'',dlc:'',quantite:'',facing:''};
-  const [f,setF]=useState(vide),[art,setArt]=useState(null),[cam,setCam]=useState(false),[msg,setMsg]=useState(''),[nom,setNom]=useState(''),[sugg,setSugg]=useState([]);
+  const [f,setF]=useState({...vide,code:codeInitial}),[art,setArt]=useState(null),[cam,setCam]=useState(false),[msg,setMsg]=useState(''),[nom,setNom]=useState(''),[sugg,setSugg]=useState([]);
   const ref=useRef();
   const set=k=>e=>setF(x=>({...x,[k]:e.target.value}));
   useEffect(()=>{let actif=true;const c=f.code.trim();
@@ -68,7 +69,8 @@ function Import(){
     try{const r=await lireExcel(file),d=await db,cles=new Set(await d.getAllKeys('articles'));setAp({...r,doublons:r.lignes.filter(l=>cles.has(l.code)).length,cles});setRapport('')}
     catch{setRapport('Fichier illisible. Choisissez un .xlsx ou .xls.')}};
   const valider=async()=>{const l=mode==='maj'?ap.lignes:ap.lignes.filter(x=>!ap.cles.has(x.code));
-    const tx=(await db).transaction('articles','readwrite');l.forEach(x=>tx.store.put(x));await tx.done;
+    const tx=(await db).transaction('articles','readwrite');for(const x of l)await tx.store.put({...await tx.store.get(x.code),...x}); // conserve la photo
+    await tx.done;
     setRapport(`${l.length} importées, ${ap.lignes.length-l.length} rejetées (déjà en base), ${ap.erreurs.length} anomalies.`);setAp(null)};
   return <section><label>Fichier Excel des articles<input type="file" accept=".xlsx,.xls" onChange={choisir}/></label>
     {ap&&<><p>{ap.lignes.length} lignes valides, dont {ap.doublons} déjà en base.</p>
@@ -110,7 +112,8 @@ function Reglages({p,setP}){
 }
 
 function App(){
-  const onglets=['Import','Saisie DLC','Plan Gondoles','Export','Paramètres'];
+  const [code,setCode]=useState('');
+  const onglets=['Import','Saisie DLC','Catalogue','Plan Gondoles','Export','Paramètres'];
   const [o,setO]=useState('Saisie DLC'),[list,setList]=useState([]),[p,setP]=useState(null),[net,setNet]=useState(navigator.onLine);
   const recharger=async()=>setList(await(await db).getAll('dlc_records'));
   useEffect(()=>{recharger();db.then(d=>d.getAll('parametres')).then(a=>setP(Object.fromEntries(a.map(x=>[x.cle,x.valeur]))));
@@ -118,8 +121,8 @@ function App(){
   useEffect(()=>{document.body.classList.toggle('sombre',!!p?.sombre)},[p?.sombre]);
   if(!p)return null;
   return <><header><h1>Suivi DLC</h1><span>{net?'🟢 En ligne':'🔴 Hors ligne'}</span></header>
-    <nav>{onglets.map(x=><button key={x} aria-current={o===x} onClick={()=>setO(x)}>{x}</button>)}</nav>
-    <main>{o==='Import'?<Import/>:o==='Saisie DLC'?<Saisie p={p} recharger={recharger}/>:o==='Plan Gondoles'?<Plan list={list} recharger={recharger}/>:o==='Export'?<Export list={list} p={p}/>:<Reglages p={p} setP={setP}/>}</main></>;
+    <nav>{onglets.map(x=><button key={x} aria-current={o===x} onClick={()=>{setCode('');setO(x)}}>{x}</button>)}</nav>
+    <main>{o==='Import'?<Import/>:o==='Saisie DLC'?<Saisie p={p} recharger={recharger} codeInitial={code}/>:o==='Catalogue'?<Catalogue list={list} onSaisir={c=>{setCode(c);setO('Saisie DLC')}}/>:o==='Plan Gondoles'?<Plan list={list} recharger={recharger}/>:o==='Export'?<Export list={list} p={p}/>:<Reglages p={p} setP={setP}/>}</main></>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
 if('serviceWorker' in navigator&&import.meta.env.PROD)navigator.serviceWorker.register('./service-worker.js');
