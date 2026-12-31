@@ -1,5 +1,5 @@
 // Cache hors ligne. Changer la version à chaque déploiement.
-const C='dlc-v3';
+const C='dlc-v4';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(C), r=await fetch('./index.html',{cache:'reload'});
   const html=await r.clone().text();
